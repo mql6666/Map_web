@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@radix-ui/react-switch": "^1.2.6",
+    "@types/ol": "^6.5.3",
+    "ol": "^6.15.1"
+  }
+}

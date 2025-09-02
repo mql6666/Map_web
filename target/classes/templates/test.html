@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Download Tool - Test</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1>Map Download Tool - API Test</h1>
+        
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Create Download Task</h5>
+            </div>
+            <div class="card-body">
+                <form id="taskForm">
+                    <div class="mb-3">
+                        <label for="mapType" class="form-label">Map Type</label>
+                        <select class="form-select" id="mapType" name="mapType" required>
+                            <option value="google">Google Maps</option>
+                            <option value="satellite">Google Satellite</option>
+                            <option value="terrain">Google Terrain</option>
+                            <option value="openstreetmap">OpenStreetMap</option>
+                            <option value="bing">Bing Maps</option>
+                            <option value="tianditu_vec">天地图矢量</option>
+                            <option value="tianditu_img">天地图影像</option>
+                            <option value="tianditu_ter">天地图地形</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="savePath" class="form-label">Save Path</label>
+                        <input type="text" class="form-control" id="savePath" name="savePath" value="C:\MapDownloads" required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="minLat" class="form-label">Min Latitude</label>
+                                <input type="number" class="form-control" id="minLat" name="minLat" step="0.0001" value="39.9" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="maxLat" class="form-label">Max Latitude</label>
+                                <input type="number" class="form-control" id="maxLat" name="maxLat" step="0.0001" value="40.0" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="minLng" class="form-label">Min Longitude</label>
+                                <input type="number" class="form-control" id="minLng" name="minLng" step="0.0001" value="116.3" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="maxLng" class="form-label">Max Longitude</label>
+                                <input type="number" class="form-control" id="maxLng" name="maxLng" step="0.0001" value="116.4" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="minZoom" class="form-label">Min Zoom</label>
+                                <input type="number" class="form-control" id="minZoom" name="minZoom" min="1" max="20" value="10" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="maxZoom" class="form-label">Max Zoom</label>
+                                <input type="number" class="form-control" id="maxZoom" name="maxZoom" min="1" max="20" value="12" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="cover" name="cover" checked>
+                        <label class="form-check-label" for="cover">Cover existing files</label>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success">Create Task</button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5>Task List</h5>
+            </div>
+            <div class="card-body">
+                <button id="loadTasks" class="btn btn-primary mb-3">Load Tasks</button>
+                <div id="taskList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 表单提交
+        $('#taskForm').submit(function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                mapType: $('#mapType').val(),
+                savePath: $('#savePath').val(),
+                minLat: parseFloat($('#minLat').val()),
+                maxLat: parseFloat($('#maxLat').val()),
+                minLng: parseFloat($('#minLng').val()),
+                maxLng: parseFloat($('#maxLng').val()),
+                minZoom: parseInt($('#minZoom').val()),
+                maxZoom: parseInt($('#maxZoom').val()),
+                cover: $('#cover').is(':checked')
+            };
+            
+            // 发送创建任务请求
+            $.ajax({
+                url: '/api/tasks',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(formData),
+                success: function(response) {
+                    alert('Task created successfully: ' + response);
+                    loadTasks(); // 重新加载任务列表
+                },
+                error: function(xhr, status, error) {
+                    alert('Failed to create task: ' + xhr.responseText);
+                }
+            });
+        });
+
+        // 加载任务列表
+        function loadTasks() {
+            $.get('/api/tasks', function(tasks) {
+                const taskList = $('#taskList');
+                taskList.empty();
+                
+                if (tasks.length === 0) {
+                    taskList.html('<p>No tasks found.</p>');
+                    return;
+                }
+                
+                tasks.forEach(function(task) {
+                    const taskItem = `
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <h6>Task: ${task.taskId}</h6>
+                                    <span class="badge bg-${getStatusClass(task.status)}">${task.status}</span>
+                                </div>
+                                <p>Map Type: ${task.entity.mapType}</p>
+                                <div class="progress">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: ${task.progress * 100}%" 
+                                         aria-valuenow="${task.progress * 100}" 
+                                         aria-valuemin="0" 
+                                         aria-valuemax="100">
+                                        ${Math.round(task.progress * 100)}%
+                                    </div>
+                                </div>
+                                <div class="mt-2">
+                                    <button class="btn btn-sm btn-success" onclick="startTask('${task.taskId}')">Start</button>
+                                    <button class="btn btn-sm btn-warning" onclick="pauseTask('${task.taskId}')">Pause</button>
+                                    <button class="btn btn-sm btn-danger" onclick="cancelTask('${task.taskId}')">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    taskList.append(taskItem);
+                });
+            }).fail(function(xhr, status, error) {
+                alert('Failed to load tasks: ' + xhr.responseText);
+            });
+        }
+
+        // 获取状态对应的CSS类
+        function getStatusClass(status) {
+            switch (status) {
+                case 'PENDING': return 'secondary';
+                case 'DOWNLOADING': return 'primary';
+                case 'COMPLETED': return 'success';
+                case 'PAUSED': return 'warning';
+                case 'CANCELLED': return 'danger';
+                case 'FAILED': return 'danger';
+                default: return 'secondary';
+            }
+        }
+
+        // 控制任务
+        function startTask(taskId) {
+            $.post('/api/tasks/' + taskId + '/start', function(response) {
+                alert(response);
+                loadTasks();
+            }).fail(function(xhr, status, error) {
+                alert('Failed to start task: ' + xhr.responseText);
+            });
+        }
+
+        function pauseTask(taskId) {
+            $.post('/api/tasks/' + taskId + '/pause', function(response) {
+                alert(response);
+                loadTasks();
+            }).fail(function(xhr, status, error) {
+                alert('Failed to pause task: ' + xhr.responseText);
+            });
+        }
+
+        function cancelTask(taskId) {
+            $.ajax({
+                url: '/api/tasks/' + taskId,
+                method: 'DELETE',
+                success: function(response) {
+                    alert(response);
+                    loadTasks();
+                },
+                error: function(xhr, status, error) {
+                    alert('Failed to cancel task: ' + xhr.responseText);
+                }
+            });
+        }
+
+        // 页面加载时自动加载任务列表
+        $(document).ready(function() {
+            $('#loadTasks').click(loadTasks);
+        });
+    </script>
+</body>
+</html>
